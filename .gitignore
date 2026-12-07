@@ -1,0 +1,30 @@
+# Environment variables & secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Python cache & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Jupyter & IDE files
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

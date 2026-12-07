@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeatherWise - Smart Weather</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Marked for Markdown Parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: "Inter", sans-serif;
+            /* 🔥 Glass UI */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+
+        .glass-card:hover {
+            transform: translateY(-3px);
+            transition: 0.3s;
+        }
+            background-color: #111827; /* Gray 900 */
+            color: #f3f4f6; /* Gray 100 */
+        }
+        
+        /* Custom Scrollbar for nicer look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280; 
+        }
+
+        input:focus, button:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5); /* Blue focus ring */
+        }
+
+        /* Message Box Animation */
+        #messageBox {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            opacity: 0;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            z-index: 1000;
+            font-weight: 500;
+            max-width: 90%;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            pointer-events: none; /* Let clicks pass through when hidden */
+        }
+        #messageBox.visible {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #messageBox.error {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border-left: 4px solid #ef4444;
+        }
+
+        .llm-response-box {
+            background-color: #1f2937; /* Gray 800 */
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            margin-top: 1.5rem;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: #d1d5db;
+            text-align: left;
+            word-wrap: break-word;
+            border: 1px solid #374151;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .llm-response-box p {
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Decorative shine effect for LLM box */
+        .llm-response-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(to bottom, #3b82f6, #8b5cf6);
+        }
+
+        .weather-card {
+            background: rgba(31, 41, 55, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(75, 85, 99, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .weather-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            border-color: rgba(96, 165, 250, 0.5);
+        }
+
+        /* Chat Bot Specific Styles */
+        .chat-bubble-user {
+            background-color: #2563eb;
+            color: white;
+            border-radius: 1rem 1rem 0 1rem;
+        }
+        .chat-bubble-bot {
+            background-color: #374151;
+            color: #e5e7eb;
+            border-radius: 1rem 1rem 1rem 0;
+        }
+        .typing-dot {
+            animation: typing 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4 pb-20 sm:pb-4">
+
+    <!-- Main Container -->
+        <div class="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">        
+        <div class="flex items-center justify-center gap-3 mb-8">
+            <i data-lucide="cloud-sun" class="w-10 h-10 text-blue-400"></i>
+            <h1 class="text-3xl sm:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-500">WeatherWise</h1>
+        </div>
+
+        <!-- Search & Controls Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 mb-8">
+            <!-- Input -->
+            <div class="sm:col-span-8 relative">
+                <input type="text" id="cityInput" placeholder="Enter city name (e.g., London, Tokyo)..."
+                       class="w-full p-3 pl-10 rounded-xl bg-gray-700/50 border border-gray-600 text-white placeholder-gray-400 focus:border-blue-500 transition-all">
+                <i data-lucide="search" class="w-5 h-5 text-gray-400 absolute left-3 top-3.5"></i>
+            </div>
+            
+            <!-- Get Weather Button -->
+            <div class="sm:col-span-4">
+                <button onclick="getWeatherByCity()"
+                        class="w-full h-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <span>Search</span>
+                </button>
+            </div>
+
+            <!-- Geolocation Button -->
+            <div class="sm:col-span-6">
+                <button onclick="getWeatherByGeolocation()"
+                        class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <i data-lucide="map-pin" class="w-5 h-5"></i>
+                    Use Location
+                </button>
+            </div>
+
+            <!-- Unit Toggle -->
+            <div class="sm:col-span-6">
+                <button id="unitToggle" onclick="toggleUnits()"
+                        class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-all active:scale-95 flex items-center justify-center gap-2">
+                    <i data-lucide="thermometer" class="w-5 h-5"></i>
+                    <span id="unitLabel">Metric (°C)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingIndicator" class="hidden py-10">
+            <div class="flex flex-col items-center justify-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-400 mb-4"></div>
+                <p class="text-blue-300 animate-pulse">Fetching latest weather data...</p>
+            </div>
+        </div>
+
+        <!-- Current Weather Display -->
+        <div id="weatherResult" class="hidden mb-8 animate-fade-in">
+            <!-- Content injected by JS -->
+        </div>
+
+        <!-- Forecast Display -->
+        <div id="forecastResult" class="hidden animate-fade-in">
+            <div class="flex items-center gap-2 mb-4 text-blue-300">
+                <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                <h2 class="text-xl font-semibold">5-Day Forecast</h2>
+            </div>
+            <div id="forecastCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <!-- Cards injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Box -->
+    <div id="messageBox"></div>
+
+    <!-- Chat Bot Interface -->
+    <!-- Floating Button -->
+    <button onclick="toggleChat()" class="fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-4 rounded-full shadow-2xl transition-all transform hover:scale-110 z-50 flex items-center justify-center group">
+        <i data-lucide="message-circle" class="w-7 h-7 group-hover:hidden"></i>
+        <i data-lucide="message-square" class="w-7 h-7 hidden group-hover:block"></i>
+    </button>
+
+    <!-- Chat Window -->
+    <div id="chatContainer" class="fixed bottom-24 right-6 w-[90vw] sm:w-96 bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl transform scale-0 opacity-0 origin-bottom-right transition-all duration-300 z-50 flex flex-col overflow-hidden h-[500px] max-h-[70vh]">
+        <!-- Chat Header -->
+        <div class="bg-gray-800 p-4 border-b border-gray-700 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <h3 class="font-bold text-white flex items-center gap-2">Weather Bot</h3>
+            </div>
+            <button onclick="toggleChat()" class="text-gray-400 hover:text-white transition-colors">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+        </div>
+        
+        <!-- Messages Area -->
+        <div id="chatMessages" class="flex-1 p-4 overflow-y-auto space-y-4 bg-gray-900/95 scroll-smooth">
+            <!-- Intro Message -->
+            <div class="flex flex-col items-start animate-fade-in">
+                <div class="chat-bubble-bot px-4 py-3 max-w-[85%] text-sm shadow-md">
+                    Hi! I'm your AI weather assistant. 🌤️<br>Ask me about the weather, travel tips, or outfit suggestions!
+                </div>
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="p-3 bg-gray-800 border-t border-gray-700 flex gap-2">
+            <input type="text" id="chatInput" placeholder="Ask about the weather..." 
+                   class="flex-1 bg-gray-700 text-white text-sm rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600 placeholder-gray-400"
+                   onkeypress="if(event.key === 'Enter') sendChatMessage()">
+            <button onclick="sendChatMessage()" class="bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-lg transition-colors shadow-lg">
+                <i data-lucide="send" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const API_KEY_OPENWEATHERMAP = "YOUR_OPENWEATHERMAP_API_KEY";
+        
+        // --- CRITICAL: MUST BE EMPTY STRING ---
+        const API_KEY_GEMINI = "YOUR_GEMINI_API_KEY"; 
+            
+        // --- STATE ---
+        let currentUnit = 'metric'; // 'metric' or 'imperial'
+        let lastFetchedCity = '';
+        let lastFetchedCoords = null; // {lat, lon}
+        let currentWeatherData = null;
+        let isChatOpen = false;
+
+        // --- ICONS INITIALIZATION ---
+        lucide.createIcons();
+
+        // --- UTILITIES ---
+        function showMessage(message, isError = false) {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = message;
+            messageBox.classList.add('visible');
+            if (isError) {
+                messageBox.classList.add('error');
+            } else {
+                messageBox.classList.remove('error');
+            }
+            
+            // Clear previous timeout if exists to prevent overlapping
+            if (messageBox.timeoutId) clearTimeout(messageBox.timeoutId);
+            
+            messageBox.timeoutId = setTimeout(() => {
+                messageBox.classList.remove('visible');
+                setTimeout(() => messageBox.classList.remove('error'), 300); // Wait for fade out
+            }, 4000);
+        }
+
+        const capitalizeWords = (str) => str.replace(/\b\w/g, char => char.toUpperCase());
+
+        const getWeatherIcon = (code) => {
+            const map = {
+                '01d': 'sun', '01n': 'moon',
+                '02d': 'cloud-sun', '02n': 'cloud-moon',
+                '03d': 'cloud', '03n': 'cloud',
+                '04d': 'cloudy', '04n': 'cloudy',
+                '09d': 'cloud-drizzle', '09n': 'cloud-drizzle',
+                '10d': 'cloud-rain', '10n': 'cloud-rain',
+                '11d': 'cloud-lightning', '11n': 'cloud-lightning',
+                '13d': 'snowflake', '13n': 'snowflake',
+                '50d': 'wind', '50n': 'wind'
+            };
+            return map[code] || 'cloud'; // Default
+        };
+
+        const getLocalTime = (unixTimestamp, offsetSeconds) => {
+            const date = new Date((unixTimestamp + offsetSeconds) * 1000);
+            return date.toUTCString().split(' ')[4].substring(0, 5); // Hacky UTC extraction since we added offset manually
+        };
+
+       // --- WEATHER FETCHING ---
+        async function fetchWeatherData(params) {
+        const weatherResult = document.getElementById("weatherResult");
+        const forecastResult = document.getElementById("forecastResult");
+        const loadingIndicator = document.getElementById("loadingIndicator");
+    
+        // Reset UI
+        document.getElementById("insightResult")?.classList.add("hidden");
+        document.getElementById("outfitResult")?.classList.add("hidden");
+        loadingIndicator.classList.remove("hidden");
+        weatherResult.classList.add("hidden");
+        forecastResult.classList.add("hidden");
+    
+         let weatherUrl, forecastUrl;
+
+    if (params.city) {
+        weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${params.city}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+        forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${params.city}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+        lastFetchedCity = params.city;
+        lastFetchedCoords = null;
+    } else if (params.lat && params.lon) {
+        weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${params.lat}&lon=${params.lon}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+        forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${params.lat}&lon=${params.lon}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+        lastFetchedCoords = {lat: params.lat, lon: params.lon};
+        lastFetchedCity = '';
+    } else {
+        showMessage("Invalid parameters.", true);
+        loadingIndicator.classList.add("hidden");
+        return;
+    }
+
+    try {
+        const [weatherRes, forecastRes] = await Promise.all([
+            fetch(weatherUrl),
+            fetch(forecastUrl)
+        ]);
+
+        const weatherData = await weatherRes.json();
+        const forecastData = await forecastRes.json();
+
+        if (weatherData.cod !== 200) throw new Error(weatherData.message);
+        if (forecastData.cod !== "200") throw new Error(forecastData.message);
+
+        // Store weather data
+currentWeatherData = weatherData;
+
+// 1️⃣ Create UI
+displayCurrentWeather(weatherData);
+displayForecast(forecastData);
+displayHourlyForecast(forecastData);
+
+// 2️⃣ Update features AFTER UI is created
+calculateImpact(weatherData);
+predictEnergy(weatherData);
+updateSunProgress(weatherData);
+uvRisk();
+
+// 3️⃣ SHOW UI FIRST
+weatherResult.classList.remove("hidden");
+forecastResult.classList.remove("hidden");
+
+
+// Refresh icons
+lucide.createIcons();
+    } catch (error) {
+        console.error("Weather Fetch Error:", error);
+        showMessage(capitalizeWords(error.message), true);
+    } finally {
+        loadingIndicator.classList.add("hidden");
+    }
+}
+
+        function displayCurrentWeather(data) {
+            const resultDiv = document.getElementById("weatherResult");
+            const unitSym = currentUnit === 'metric' ? '°C' : '°F';
+            const speedUnit = currentUnit === 'metric' ? 'm/s' : 'mph';
+            
+            const iconName = getWeatherIcon(data.weather[0].icon);
+            
+            // Safe safe checks for data
+            const feelsLike = data.main.feels_like ? Math.round(data.main.feels_like) : '--';
+            const temp = data.main.temp ? Math.round(data.main.temp) : '--';
+            const humidity = data.main.humidity;
+            const wind = data.wind.speed;
+
+const html = `
+<div class="bg-gray-700/50 p-6 rounded-2xl border border-gray-600 shadow-inner">
+
+    <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+        
+        <!-- Left: City & Icon -->
+        <div class="text-center md:text-left">
+            <h2 class="text-3xl font-bold text-white mb-1">${data.name}, ${data.sys.country}</h2>
+            <p class="text-blue-300 text-lg flex items-center justify-center md:justify-start gap-2">
+                <i data-lucide="${iconName}" class="w-6 h-6"></i>
+                ${capitalizeWords(data.weather[0].description)}
+            </p>
+        </div>
+
+        <!-- Center: Temperature -->
+        <div class="text-center">
+            <span class="text-6xl font-bold text-white tracking-tighter">${temp}${unitSym}</span>
+        </div>
+
+        <!-- Right: Details Grid -->
+        <div class="grid grid-cols-2 gap-x-8 gap-y-2 text-sm text-gray-300">
+            <div class="flex items-center gap-2">
+                <i data-lucide="thermometer" class="w-4 h-4"></i>
+                Feels: <span class="text-white font-semibold">${feelsLike}${unitSym}</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <i data-lucide="droplets" class="w-4 h-4"></i>
+                Humidity: <span class="text-white font-semibold">${humidity}%</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <i data-lucide="wind" class="w-4 h-4"></i>
+                Wind: <span class="text-white font-semibold">${wind} ${speedUnit}</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <i data-lucide="gauge" class="w-4 h-4"></i>
+                Pressure: <span class="text-white font-semibold">${data.main.pressure} hPa</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Buttons -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 pt-6 border-t border-gray-600">
+        <button onclick="getWeatherInsight()" class="bg-gradient-to-r from-amber-500 to-orange-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg">
+            Smart Insights
+        </button>
+        <button onclick="getOutfitSuggestion()" class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg">
+            Outfit Advice
+        </button>
+    </div>
+
+    <!-- AI Responses -->
+    <div id="insightLoading" class="hidden mt-4 text-blue-300 flex justify-center gap-2">
+        <i data-lucide="loader-2" class="animate-spin"></i> Thinking...
+    </div>
+    <div id="insightResult" class="llm-response-box hidden"></div>
+
+    <div id="outfitLoading" class="hidden mt-4 text-emerald-300 flex justify-center gap-2">
+        <i data-lucide="loader-2" class="animate-spin"></i> Checking closet...
+    </div>
+    <div id="outfitResult" class="llm-response-box hidden"></div>
+
+    <!-- 🌧️ SMART INSIGHTS -->
+    <div class="mt-6 p-4 bg-gray-800/60 rounded-xl border border-gray-600">
+
+        <h3 class="text-lg font-semibold text-blue-300 mb-3">Daily Insights</h3>
+
+<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+
+ 
+
+    <!-- Activity -->
+    <div class="bg-gray-700/50 p-4 rounded-xl text-center border border-gray-600">
+        <p class="text-sm text-gray-400">Outdoor Score</p>
+        <p id="impactResult" class="text-lg font-bold text-blue-300"></p>
+    </div>
+
+    <!-- Energy -->
+    <div class="bg-gray-700/50 p-4 rounded-xl text-center border border-gray-600">
+        <p class="text-sm text-gray-400">Energy Usage</p>
+        <p id="energyResult" class="text-lg font-bold text-green-300"></p>
+    </div>
+
+    <!-- UV -->
+    <div class="bg-gray-700/50 p-4 rounded-xl text-center border border-gray-600">
+        <p class="text-sm text-gray-400">UV Risk</p>
+        <p id="uvResult" class="text-lg font-bold text-orange-300"></p>
+    </div>
+
+</div>
+
+    <!-- ☀️ SUN PROGRESS -->
+    <div class="mt-4 p-4 bg-gray-800/60 rounded-xl border border-gray-600">
+
+        <div class="flex justify-between text-sm text-gray-400 mb-2">
+        <span>🌅 Sunrise: ${new Date(data.sys.sunrise * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+        <span>🌇 Sunset: ${new Date(data.sys.sunset * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+        </div>
+
+        <div class="w-full bg-gray-700 h-2 rounded-full">
+            <div id="sunBar" class="bg-yellow-400 h-2 rounded-full"></div>
+        </div>
+
+    </div>
+            <!-- 🕒 HOURLY FORECAST -->
+        <div class="mt-6 p-4 bg-gray-800/60 rounded-xl border border-gray-600">
+
+            <h3 class="text-lg font-semibold text-blue-300 mb-3">Hourly Forecast</h3>
+
+            <div id="hourlyForecast" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">               
+            </div>
+
+        </div>
+
+</div>
+`;
+            resultDiv.innerHTML = html;
+        }
+
+        function displayForecast(data) {
+            const container = document.getElementById("forecastCards");
+            container.innerHTML = '';
+            const unitSym = currentUnit === 'metric' ? '°C' : '°F';
+            
+            // Process data to get one entry per day
+            const daily = {};
+            data.list.forEach(item => {
+                const date = new Date((item.dt + data.city.timezone) * 1000);
+                const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+                
+                if(!daily[dayName]) {
+                    daily[dayName] = { 
+                        min: item.main.temp_min, 
+                        max: item.main.temp_max, 
+                        icon: item.weather[0].icon,
+                        desc: item.weather[0].description,
+                        temps: [item.main.temp]
+                    };
+                } else {
+                    daily[dayName].min = Math.min(daily[dayName].min, item.main.temp_min);
+                    daily[dayName].max = Math.max(daily[dayName].max, item.main.temp_max);
+                    daily[dayName].temps.push(item.main.temp);
+                    // Update icon to midday icon if possible (usually usually better representation)
+                    if(item.dt_txt.includes("12:00:00")) {
+                        daily[dayName].icon = item.weather[0].icon;
+                        daily[dayName].desc = item.weather[0].description;
+                    }
+                }
+            });
+
+            // Convert to array and skip "today" (first entry usually) if we want strict next 5 days, 
+            // but usually showing today+4 is fine. Let's just take first 5 keys.
+            Object.keys(daily).slice(0, 5).forEach((day, index) => {
+                const d = daily[day];
+                const avgTemp = Math.round(d.temps.reduce((a, b) => a + b, 0) / d.temps.length);
+                const iconName = getWeatherIcon(d.icon);
+
+                // Add special class for the 5th element (index 4) to span 2 cols on small/medium screens
+                // This centers it (by filling the row) on the 2-column layout.
+                let gridClass = "";
+                if (index === 4) {
+                    gridClass = "sm:col-span-2 lg:col-span-1";
+                }
+
+                container.innerHTML += `
+                    <div class="weather-card p-4 rounded-xl text-center flex flex-col items-center justify-between h-full ${gridClass}">
+                        <span class="font-bold text-gray-400 mb-1">${day}</span>
+                        <i data-lucide="${iconName}" class="w-10 h-10 text-blue-400 my-2"></i>
+                        <span class="text-2xl font-bold text-white">${avgTemp}${unitSym}</span>
+                        <div class="text-xs text-gray-400 mt-2 w-full flex justify-between px-2">
+                            <span>L:${Math.round(d.min)}°</span>
+                            <span>H:${Math.round(d.max)}°</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            lucide.createIcons(); // Refresh icons for forecast
+        }
+
+        function toggleUnits() {
+            currentUnit = currentUnit === 'metric' ? 'imperial' : 'metric';
+            document.getElementById('unitLabel').textContent = currentUnit === 'metric' ? 'Metric (°C)' : 'Imperial (°F)';
+            
+            if (lastFetchedCity) {
+                fetchWeatherData({ city: lastFetchedCity });
+            } else if (lastFetchedCoords) {
+                fetchWeatherData(lastFetchedCoords);
+            }
+        }
+
+        function getWeatherByCity() {
+            const city = document.getElementById("cityInput").value.trim();
+            if (!city) {
+                showMessage("Please enter a city name", true);
+                return;
+            }
+            fetchWeatherData({ city });
+        }
+
+        function getWeatherByGeolocation() {
+            if (!navigator.geolocation) {
+                showMessage("Geolocation is not supported by your browser.", true);
+                return;
+            }
+            showMessage("Locating...");
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    document.getElementById("cityInput").value = "";
+                    fetchWeatherData({ 
+                        lat: position.coords.latitude, 
+                        lon: position.coords.longitude 
+                    });
+                },
+                (error) => {
+                    let msg = "Location error.";
+                    if(error.code === 1) msg = "Location permission denied.";
+                    showMessage(msg, true);
+                }
+            );
+        }
+
+        // --- GEMINI API INTEGRATION ---
+        async function callGeminiAPI(prompt, loadingId, resultId) {
+            const loading = document.getElementById(loadingId);
+            const resultBox = document.getElementById(resultId);
+
+            loading.classList.remove("hidden");
+            resultBox.classList.add("hidden");
+            resultBox.innerHTML = '';
+
+            // Using the empty key lets the environment inject the real one securely
+           const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY_GEMINI}`;
+            
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            let attempt = 0;
+            const maxRetries = 3;
+            
+            while (attempt < maxRetries) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    // Parse JSON immediately to check for specific error bodies
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        // If it's a 500 error or 429 (Too Many Requests), we retry.
+                        // 400 errors (Bad Request) usually mean invalid inputs and shouldn't be retried.
+                        if (response.status === 429 || response.status >= 500) {
+                            throw new Error(`Server status ${response.status}`); 
+                        } else {
+                            // Client error, throw immediately
+                            throw new Error(data.error?.message || response.statusText);
+                        }
+                    }
+
+                    // Success
+                    if (data.candidates && data.candidates[0]?.content?.parts?.[0]?.text) {
+                        // Safe check for marked availability
+                        const rawText = data.candidates[0].content.parts[0].text;
+                        if (typeof marked !== 'undefined') {
+                            resultBox.innerHTML = marked.parse(rawText);
+                        } else {
+                            resultBox.innerText = rawText; // Fallback
+                        }
+                    } else {
+                        resultBox.textContent = data.candidates?.[0]?.content?.parts?.[0]?.text || "No response text generated.";
+                    }
+                    
+                    resultBox.classList.remove("hidden");
+                    return; // Exit function on success
+
+                } catch (error) {
+                    console.warn(`Attempt ${attempt + 1} failed:`, error);
+                    attempt++;
+                    
+                    // Only wait and retry if we haven't hit max retries
+                    if (attempt < maxRetries) {
+                        const delay = Math.pow(2, attempt) * 1000; // 2s, 4s, 8s
+                        await new Promise(r => setTimeout(r, delay));
+                    } else {
+                        // Final failure
+                        showMessage(`AI Error: ${error.message}`, true);
+                    }
+                } finally {
+                    if (attempt === maxRetries || document.getElementById(resultId).innerHTML !== '') {
+                        loading.classList.add("hidden");
+                    }
+                }
+            }
+        }
+
+        async function getWeatherInsight() {
+            if (!currentWeatherData) return showMessage("Fetch weather first!", true);
+            
+            const { name, main, weather, wind } = currentWeatherData;
+            const prompt = `Act as a witty weather reporter. The weather in ${name} is ${Math.round(main.temp)}${currentUnit === 'metric' ? '°C' : '°F'} with ${weather[0].description}. Humidity is ${main.humidity}% and wind is ${wind.speed}. Give me a fun, short insight (max 2 sentences) about this.`;
+            
+            await callGeminiAPI(prompt, 'insightLoading', 'insightResult');
+        }
+
+        async function getOutfitSuggestion() {
+            if (!currentWeatherData) return showMessage("Fetch weather first!", true);
+            
+            const { main, weather } = currentWeatherData;
+            const prompt = `I am going outside. The temperature is ${Math.round(main.temp)}${currentUnit === 'metric' ? '°C' : '°F'} and it is ${weather[0].description}. Give me a specific, practical outfit suggestion (max 2 sentences).`;
+            
+            await callGeminiAPI(prompt, 'outfitLoading', 'outfitResult');
+        }
+
+        // --- CHAT BOT LOGIC ---
+        function toggleChat() {
+            const chatContainer = document.getElementById('chatContainer');
+            const chatIcon = document.querySelector('[data-lucide="message-circle"]');
+            
+            isChatOpen = !isChatOpen;
+            
+            if (isChatOpen) {
+                chatContainer.classList.remove('scale-0', 'opacity-0');
+                chatContainer.classList.add('scale-100', 'opacity-100');
+                setTimeout(() => document.getElementById('chatInput').focus(), 100);
+            } else {
+                chatContainer.classList.add('scale-0', 'opacity-0');
+                chatContainer.classList.remove('scale-100', 'opacity-100');
+            }
+        }
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            // Add User Message
+            addMessageToUI('user', message);
+            input.value = '';
+
+            // Context Construction
+            let context = "You are WeatherWise Bot, a helpful and friendly weather assistant.";
+            if (currentWeatherData) {
+                context += ` The user is currently viewing weather for ${currentWeatherData.name}. 
+                Current Temp: ${Math.round(currentWeatherData.main.temp)}${currentUnit === 'metric' ? 'C' : 'F'}. 
+                Condition: ${currentWeatherData.weather[0].description}.
+                Humidity: ${currentWeatherData.main.humidity}%.
+                Wind: ${currentWeatherData.wind.speed} ${currentUnit === 'metric' ? 'm/s' : 'mph'}.`;
+            } else {
+                context += " No specific city is currently loaded. Ask the user to search for a city if they need specific data.";
+            }
+            
+            const fullPrompt = `${context} User asks: "${message}". Keep response concise (under 3 sentences), helpful, and friendly. Use emojis occasionally.`;
+
+            // Add loading bubble
+            const loadingBubbleId = addLoadingBubble();
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY_GEMINI}`;
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: fullPrompt }] }] })
+                });
+                
+                const data = await response.json();
+                removeLoadingBubble(loadingBubbleId);
+                
+                if (data.candidates && data.candidates[0].content) {
+                    const text = data.candidates[0].content.parts[0].text;
+                    addMessageToUI('bot', text);
+                } else {
+                    addMessageToUI('bot', "Sorry, I couldn't process that. Try asking something else!");
+                }
+            } catch (e) {
+                removeLoadingBubble(loadingBubbleId);
+                console.error("Chat Error:", e);
+                addMessageToUI('bot', "Oops! I'm having trouble connecting to the cloud. ☁️");
+            }
+        }
+
+        function addMessageToUI(role, text) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `flex flex-col ${role === 'user' ? 'items-end' : 'items-start'} animate-fade-in`;
+            
+            const bubble = document.createElement('div');
+            // Styling based on role
+            if (role === 'user') {
+                bubble.className = "chat-bubble-user px-4 py-2 max-w-[85%] text-sm shadow-md";
+                bubble.textContent = text;
+            } else {
+                bubble.className = "chat-bubble-bot px-4 py-3 max-w-[85%] text-sm shadow-md";
+                // Use marked if available for bot
+                if (typeof marked !== 'undefined') {
+                    bubble.innerHTML = marked.parse(text);
+                } else {
+                    bubble.textContent = text;
+                }
+            }
+            
+            div.appendChild(bubble);
+            container.appendChild(div);
+            
+            // Scroll to bottom
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function addLoadingBubble() {
+            const container = document.getElementById('chatMessages');
+            const id = 'loading-' + Date.now();
+            
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = "flex flex-col items-start animate-fade-in";
+            
+            const bubble = document.createElement('div');
+            bubble.className = "chat-bubble-bot px-4 py-4 shadow-md flex gap-1 items-center";
+            bubble.innerHTML = `
+                <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full typing-dot"></div>
+            `;
+            
+            div.appendChild(bubble);
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            return id;
+        }
+
+        function removeLoadingBubble(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+async function getMLPrediction() {
+    console.log("ML function triggered");
+
+    if (!currentWeatherData) return;
+
+    try {
+        const response = await fetch("http://127.0.0.1:5000/predict", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                temperature: currentWeatherData.main.temp,
+                humidity: currentWeatherData.main.humidity,
+                pressure: currentWeatherData.main.pressure,
+                wind_speed: currentWeatherData.wind.speed,
+                clouds: currentWeatherData.clouds?.all || 0,
+                visibility: currentWeatherData.visibility || 10000
+            })
+        });
+
+        const result = await response.json();
+
+        console.log("ML RESULT:", result);
+
+        if (result.error) {
+            console.error("Backend Error:", result.error);
+            return;
+        }
+
+        // ✅ Keep for future use (optional)
+        const probability = result.rain_probability;
+        console.log("Rain probability:", probability);
+
+    } catch (error) {
+        console.error("ML Backend Error:", error);
+    }
+}
+                // 🌳 Weather Impact Predictor
+
+        // ☀️ Sun Progress Bar
+        function updateSunProgress(data) {
+            let now = Date.now() / 1000;
+            let sunrise = data.sys.sunrise;
+            let sunset = data.sys.sunset;
+
+            let progress = ((now - sunrise) / (sunset - sunrise)) * 100;
+            progress = Math.min(Math.max(progress, 0), 100);
+
+            document.getElementById("sunBar").style.width = progress + "%";
+        }
+
+        // ☀️ UV Risk
+        function uvRisk() {
+            let hour = new Date().getHours();
+            let risk = (hour >= 12 && hour <= 15) ? "High" : "Low";
+
+            const el = document.getElementById("uvResult");
+            if (el) el.innerText = risk;
+        }
+    
+
+        // --- INITIALIZATION ---
+        document.getElementById("cityInput").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") getWeatherByCity();
+        });
+        
+        // Auto-load on start
+        window.onload = () => {
+            getWeatherByGeolocation();
+            lucide.createIcons();
+        };
+        function displayHourlyForecast(data) {
+
+    const container = document.getElementById("hourlyForecast");
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    // Take next 8 intervals (~24 hours)
+    data.list.slice(0, 8).forEach(item => {
+
+        const time = new Date(item.dt * 1000).toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+
+        const temp = Math.round(item.main.temp);
+        const icon = item.weather[0].icon;
+
+const card = `
+<div class="min-w-[80px] bg-gray-700/50 p-3 rounded-xl text-center border border-gray-600 hover:scale-105 transition">
+
+    <p class="text-sm text-gray-300">${time}</p>
+
+    <img src="https://openweathermap.org/img/wn/${icon}.png" class="mx-auto w-10 h-10">
+
+    <p class="text-lg font-bold text-white">${temp}°</p>
+
+</div>
+`;
+
+        container.innerHTML += card;
+    });
+    }function calculateImpact(data) {
+
+    let score = 10;
+
+    if (data.main.humidity > 80) score -= 3;
+    if (data.weather[0].main === "Rain") score -= 4;
+    if (data.wind.speed > 10) score -= 2;
+
+    score = Math.max(score, 0);
+
+    const el = document.getElementById("impactResult");
+    if (el) {
+        el.innerText = score + "/10";
+    }
+}
+function predictEnergy(data) {
+    let usage = data.main.temp > 30 ? "High" : "Low";
+
+    const el = document.getElementById("energyResult");
+    if (el) el.innerText = usage;
+}
+
+    </script>
+</body>
+</html>
