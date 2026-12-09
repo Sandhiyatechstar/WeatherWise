@@ -261,10 +261,7 @@
 
     <script>
         // --- CONFIGURATION ---
-        const API_KEY_OPENWEATHERMAP = "YOUR_OPENWEATHERMAP_API_KEY";
-        
-        // --- CRITICAL: MUST BE EMPTY STRING ---
-        const API_KEY_GEMINI = "YOUR_GEMINI_API_KEY"; 
+        // API keys are managed securely on the Flask backend via environment variables.
             
         // --- STATE ---
         let currentUnit = 'metric'; // 'metric' or 'imperial'
@@ -334,13 +331,14 @@
          let weatherUrl, forecastUrl;
 
     if (params.city) {
-        weatherUrl = `https://api.openweathermap.org/data/2.5/weather?q=${params.city}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
-        forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?q=${params.city}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+        const encodedCity = encodeURIComponent(params.city);
+        weatherUrl = `/api/weather?q=${encodedCity}&units=${currentUnit}`;
+        forecastUrl = `/api/forecast?q=${encodedCity}&units=${currentUnit}`;
         lastFetchedCity = params.city;
         lastFetchedCoords = null;
-    } else if (params.lat && params.lon) {
-        weatherUrl = `https://api.openweathermap.org/data/2.5/weather?lat=${params.lat}&lon=${params.lon}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
-        forecastUrl = `https://api.openweathermap.org/data/2.5/forecast?lat=${params.lat}&lon=${params.lon}&appid=${API_KEY_OPENWEATHERMAP}&units=${currentUnit}`;
+    } else if (params.lat !== undefined && params.lon !== undefined) {
+        weatherUrl = `/api/weather?lat=${encodeURIComponent(params.lat)}&lon=${encodeURIComponent(params.lon)}&units=${currentUnit}`;
+        forecastUrl = `/api/forecast?lat=${encodeURIComponent(params.lat)}&lon=${encodeURIComponent(params.lon)}&units=${currentUnit}`;
         lastFetchedCoords = {lat: params.lat, lon: params.lon};
         lastFetchedCity = '';
     } else {
@@ -633,8 +631,7 @@ const html = `
             resultBox.classList.add("hidden");
             resultBox.innerHTML = '';
 
-            // Using the empty key lets the environment inject the real one securely
-           const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY_GEMINI}`;
+            const apiUrl = `/api/gemini`;
             
             const payload = {
                 contents: [{ parts: [{ text: prompt }] }]
@@ -763,7 +760,7 @@ const html = `
             const loadingBubbleId = addLoadingBubble();
 
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY_GEMINI}`;
+                const apiUrl = `/api/gemini`;
                 const response = await fetch(apiUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -845,7 +842,7 @@ async function getMLPrediction() {
     if (!currentWeatherData) return;
 
     try {
-        const response = await fetch("http://127.0.0.1:5000/predict", {
+        const response = await fetch("/predict", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
